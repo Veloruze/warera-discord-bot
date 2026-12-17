@@ -38,6 +38,7 @@ const tests = [
   ['wars', []],
   ['war', ['indonesia']],
   ['contracts', ['IDNS']],
+  ['giveaways', ['5']],
 ];
 
 // Dynamically pick an active battle's attacker country to also verify `mercdmg` live!

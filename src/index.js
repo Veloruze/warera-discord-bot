@@ -28,6 +28,7 @@ import {
   removeUserPriceAlert,
   startMarketAlertMonitor,
 } from './features/economy/priceAlerts.js';
+import { startGiveawayMonitor } from './features/economy/articleGiveaways.js';
 import {
   buildMuGrowth,
   buildMuLeague,
@@ -129,6 +130,7 @@ client.once(Events.ClientReady, (readyClient) => {
   console.log(`✅ Bot aktif sebagai ${readyClient.user.tag}!`);
   console.log(`💡 Prefix aktif: "${PREFIX}" | Auto-delete: ${AUTO_DELETE_MINUTES > 0 ? `${AUTO_DELETE_MINUTES} menit` : 'nonaktif'}`);
   startMarketAlertMonitor(readyClient);
+  startGiveawayMonitor(readyClient);
 });
 
 // ================= PREFIX COMMAND HANDLER =================
@@ -380,6 +382,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
   } catch (err) {
+    console.error(
+      `⚠️ Interaction gagal (${interaction.commandName || interaction.customId || interaction.type}):`,
+      err
+    );
     const replyPayload = { embeds: [errorEmbed(err)], ephemeral: true };
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply({ embeds: [errorEmbed(err)] }).catch(() => {});

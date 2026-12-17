@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -11,6 +10,7 @@ import { warera } from '../../api/wareraClient.js';
 import { resolveItemCode } from '../../api/resolvers.js';
 import { fmtInt, fmtItem, fmtNum, fmtPct } from '../../utils/format.js';
 import { prettyItemName } from './marketIntel.js';
+import { readJson, startIntervalMonitor, writeJsonAtomic } from '../../utils/jsonStore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.ALERT_DATA_DIR
@@ -37,47 +37,20 @@ function getThresholdPct() {
 }
 
 function loadStore() {
-  try {
-    if (fs.existsSync(STORE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8'));
-      return {
-        nextId: parsed.nextId || 1,
-        guildChannels: parsed.guildChannels || {}, // { [guildId]: { channelId, explicit: boolean } }
-        anchorPrices: parsed.anchorPrices || {},   // { [itemCode]: { price, updatedAt } }
-        lastSnapshot: parsed.lastSnapshot || null, // cached latest 30m snapshot
-        userAlerts: Array.isArray(parsed.userAlerts) ? parsed.userAlerts : [],
-      };
-    }
-  } catch (err) {
-    console.warn('⚠️ Gagal membaca data/alerts.json, membuat store baru:', err.message);
-  }
+  const parsed = readJson(STORE_PATH, 'data/alerts.json') || {};
   return {
-    nextId: 1,
-    guildChannels: {},
-    anchorPrices: {},
-    lastSnapshot: null,
-    userAlerts: [],
+    nextId: parsed.nextId || 1,
+    guildChannels: parsed.guildChannels || {}, // { [guildId]: { channelId, explicit: boolean } }
+    anchorPrices: parsed.anchorPrices || {},   // { [itemCode]: { price, updatedAt } }
+    lastSnapshot: parsed.lastSnapshot || null, // cached latest 30m snapshot
+    userAlerts: Array.isArray(parsed.userAlerts) ? parsed.userAlerts : [],
   };
 }
 
 let store = loadStore();
 
 function saveStore({ throwOnError = false } = {}) {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    const tmpPath = `${STORE_PATH}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf8');
-    fs.renameSync(tmpPath, STORE_PATH);
-  } catch (err) {
-    console.error(`❌ Gagal menyimpan ${STORE_PATH}:`, err.message);
-    if (throwOnError) {
-      throw new Error(
-        `Gagal menyimpan data alert ke penyimpanan permanen (\`${STORE_PATH}\`): ${err.message}. Pastikan volume \`/app/data\` writable.`
-      );
-    }
-  }
+  writeJsonAtomic(STORE_PATH, store, { throwOnError });
 }
 
 /**
@@ -659,13 +632,13 @@ export async function runMarketAlertCheckCycle(client) {
   }
 }
 
-let _monitorTimer = null;
+let _stopMonitor = null;
 
 /**
  * Start background 30-minute market transaction & alert monitor.
  */
 export function startMarketAlertMonitor(client) {
-  if (_monitorTimer) clearInterval(_monitorTimer);
+  _stopMonitor?.();
   const intervalMin = getIntervalMinutes();
   const intervalMs = intervalMin * 60_000;
 
@@ -676,14 +649,8 @@ export function startMarketAlertMonitor(client) {
     `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% Role <@&${getAlertRoleId()}> & Custom User Alert)`
   );
 
-  // Initial baseline sync shortly after Discord client is ready
-  const initTimer = setTimeout(() => {
-    runMarketAlertCheckCycle(client);
-  }, 8_000);
-  initTimer.unref?.();
-
-  _monitorTimer = setInterval(() => {
-    runMarketAlertCheckCycle(client);
-  }, intervalMs);
-  _monitorTimer.unref?.();
+  _stopMonitor = startIntervalMonitor(() => runMarketAlertCheckCycle(client), {
+    intervalMs,
+    initialDelayMs: 8_000,
+  });
 }

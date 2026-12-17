@@ -30,6 +30,10 @@ import {
   removeUserPriceAlert,
 } from '../features/economy/priceAlerts.js';
 import {
+  buildGiveawayList,
+  configureGiveawayChannel,
+} from '../features/economy/articleGiveaways.js';
+import {
   buildAeProfitability,
   buildCountryDonations,
   buildCraftingCalculator,
@@ -116,6 +120,12 @@ export function buildHelpPayload(category = 'economy') {
     '',
     `▸ **\`/alertchannel\`** **\`[channel]\`** (\`${prefix}alertchannel\`)`,
     `Atur channel notifikasi pasar ±2.5% (tag <@&${getAlertRoleId()}> cek tiap 30 menit).`,
+    '',
+    `▸ **\`/giveaways\`** **\`[limit]\`** (\`${prefix}ga\`)`,
+    'Daftar giveaway aktif terbaru (deteksi drop tertanam di artikel).',
+    '',
+    `▸ **\`/giveawaychannel\`** **\`[channel]\`** (\`${prefix}giveawaychannel\`)`,
+    'Atur channel notif artikel giveaway otomatis, atau matikan.',
     '',
     '🏭  **𝙿𝙰𝙱𝚁𝙸𝙺 & 𝙿𝚁𝙾𝙳𝚄𝙺𝚂𝙸**',
     `▸ **\`/ae\`** **\`[level]\`** (\`${prefix}ae\`)`,
@@ -596,6 +606,62 @@ export const COMMANDS = [
       const mentionMatch = args[0]?.match(/^<#(\d+)>$|^(\d{15,22})$/);
       const targetCh = mentionMatch ? mentionMatch[1] || mentionMatch[2] : msg.channelId;
       return configureAlertChannel(msg.guildId, targetCh);
+    },
+  },
+
+  {
+    name: 'giveaways',
+    aliases: ['giveaway', 'ga'],
+    slash: new SlashCommandBuilder()
+      .setName('giveaways')
+      .setDescription('Daftar giveaway aktif terbaru (deteksi drop tertanam di artikel)')
+      .addIntegerOption((o) =>
+        o.setName('limit').setDescription('Batas jumlah tampil (1-20, default semua)').setMinValue(1).setMaxValue(20)
+      ),
+    runSlash: (i) => buildGiveawayList(i.options.getInteger('limit') ?? 20),
+    runPrefix: (args) => buildGiveawayList(args[0] || 20),
+  },
+  {
+    name: 'giveawaychannel',
+    aliases: ['setgiveawaychannel'],
+    slash: new SlashCommandBuilder()
+      .setName('giveawaychannel')
+      .setDescription('Atur channel notifikasi artikel giveaway, atau matikan')
+      .addChannelOption((o) =>
+        o
+          .setName('channel')
+          .setDescription('Channel tujuan (kosongkan untuk memakai channel ini)')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+      )
+      .addRoleOption((o) =>
+        o.setName('role').setDescription('Role yang di-tag saat giveaway baru (default: role alert bot)')
+      )
+      .addBooleanOption((o) =>
+        o.setName('nonaktifkan').setDescription('Set true untuk mematikan notif giveaway di server ini')
+      ),
+    runSlash: async (i) => {
+      if (i.options.getBoolean('nonaktifkan')) {
+        return configureGiveawayChannel(i.guildId, 'off');
+      }
+      return configureGiveawayChannel(
+        i.guildId,
+        i.options.getChannel('channel')?.id || i.channelId,
+        i.options.getRole('role')?.id ?? null
+      );
+    },
+    runPrefix: async (args, msg) => {
+      const arg0 = args[0]?.trim().toLowerCase();
+      if (arg0 === 'off' || arg0 === 'disable' || arg0 === 'nonaktif') {
+        return configureGiveawayChannel(msg.guildId, 'off');
+      }
+      const roleArg = args.find((a) => /^<@&\d+>$/.test(a));
+      const roleId = roleArg ? roleArg.replace(/[^0-9]/g, '') : null;
+      const mentionMatch = args[0]?.match(/^<#(\d+)>$|^(\d{15,22})$/);
+      return configureGiveawayChannel(
+        msg.guildId,
+        mentionMatch ? mentionMatch[1] || mentionMatch[2] : msg.channelId,
+        roleId
+      );
     },
   },
 

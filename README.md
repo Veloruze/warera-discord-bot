@@ -26,6 +26,8 @@ Bot Discord modular untuk game **WarEra** yang mendukung **Slash Commands (`/`)*
 | `/items` | `!items` | Daftar seluruh kode item WarEra beserta harga pasar terkini. |
 | `/donation <country> [weeks]` | `!donation <negara> [1-4]` | Ranking donatur kas negara & rincian harian (**dikirim sebagai gambar PNG**). |
 | `/craft [rarity] [choose]` | `!craft [rarity] [choose]` | Kalkulator biaya crafting & hasil dismantle (utuh vs rusak) + menu interaktif. |
+| `/giveaways [limit]` | `!giveaways [1-20]` | Daftar **giveaway aktif** (drop tertanam di artikel, semua kategori), diurutkan dari hadiah terbesar. |
+| `/giveawaychannel [channel] [role]` | `!giveawaychannel [#channel] [@role]` | Atur channel & role tujuan notif giveaway baru (dicek tiap `ALERT_INTERVAL_MINUTES`). Kosongkan argumen = channel saat ini; `off` = matikan. |
 
 ### ⚔️ War Guide
 | Slash Command | Prefix Command | Fungsi |
