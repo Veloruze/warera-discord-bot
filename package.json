@@ -7,8 +7,7 @@
   "scripts": {
     "start": "node --use-system-ca src/index.js",
     "deploy": "node --use-system-ca src/deploy-commands.js",
-    "verify": "node --use-system-ca src/verify-live.js",
-    "verify-giveaway": "node src/verify-giveaway.js"
+    "verify": "node --use-system-ca src/verify-live.js"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
